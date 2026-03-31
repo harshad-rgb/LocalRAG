@@ -16,11 +16,11 @@ DOCUMENTS_DIR = BASE_DIR / "documents"
 VECTOR_DB_DIR = BASE_DIR / "vector_db"
 
 # API
-API_HOST = os.getenv("API_HOST", "0.0.0.0")
+API_HOST = os.getenv("API_HOST", "127.0.0.1")
 API_PORT = int(os.getenv("API_PORT", 8000))
 
 # Embedding Model
-EMBEDDING_MODEL = "all-roberta-large-v1"
+EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "all-roberta-large-v1")
 
 # Document Processing
 MAX_CHUNK_SIZE = 500  # tokens

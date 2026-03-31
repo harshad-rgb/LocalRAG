@@ -1,6 +1,6 @@
 from pathlib import Path
 from typing import List
-import PyPDF2
+from pypdf import PdfReader
 from docx import Document as DocxDocument
 
 
@@ -32,7 +32,7 @@ class DocumentProcessor:
         """Extract text from .pdf file."""
         text = []
         with open(file_path, 'rb') as f:
-            pdf_reader = PyPDF2.PdfReader(f)
+            pdf_reader = PdfReader(f)
             for page_num in range(len(pdf_reader.pages)):
                 page = pdf_reader.pages[page_num]
                 text.append(page.extract_text())

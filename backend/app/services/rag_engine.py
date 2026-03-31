@@ -37,9 +37,9 @@ class RAGEngine:
         """
         start_time = time.time()
 
-        # Retrieve relevant context
+        # Retrieve relevant context (single query, reused for both context and sources)
         sources = self.embedding_service.query(question, top_k=self.top_k)
-        context = self._retrieve_context(question, top_k=self.top_k)
+        context = self._format_context(sources)
 
         # Generate answer
         if context.strip():
@@ -59,24 +59,21 @@ class RAGEngine:
             'processing_time_seconds': round(processing_time, 2)
         }
 
-    def _retrieve_context(self, question: str, top_k: int = 3) -> str:
+    def _format_context(self, sources: List[Dict]) -> str:
         """
-        Retrieve context from vector DB as formatted string.
+        Format retrieved sources into a context string for the LLM.
 
         Args:
-            question: Query
-            top_k: Number of chunks to retrieve
+            sources: List of retrieved chunk dicts from embedding service
 
         Returns:
             Formatted context string
         """
-        results = self.embedding_service.query(question, top_k=top_k)
-
-        if not results:
+        if not sources:
             return ""
 
         context_parts = []
-        for i, result in enumerate(results, 1):
+        for i, result in enumerate(sources, 1):
             context_parts.append(f"[Document {i}: {result['filename']}]\n{result['content']}")
 
         return "\n\n".join(context_parts)

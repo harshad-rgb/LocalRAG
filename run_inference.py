@@ -19,8 +19,13 @@ def run_inference():
         main_path = os.path.join(build_dir, "bin", "Release", "llama-cli.exe")
         if not os.path.exists(main_path):
             main_path = os.path.join(build_dir, "bin", "llama-cli")
+        # Fallback to llama-simple if llama-cli crashes (e.g. Clang 20 compat issue)
+        simple_path = os.path.join(build_dir, "bin", "Release", "llama-simple.exe")
     else:
         main_path = os.path.join(build_dir, "bin", "llama-cli")
+        simple_path = os.path.join(build_dir, "bin", "llama-simple")
+
+    # Try llama-cli first
     command = [
         f'{main_path}',
         '-m', args.model,
@@ -34,7 +39,18 @@ def run_inference():
     ]
     if args.conversation:
         command.append("-cnv")
-    run_command(command)
+    try:
+        subprocess.run(command, check=True)
+    except (subprocess.CalledProcessError, OSError):
+        print("llama-cli failed, falling back to llama-simple...")
+        command = [
+            f'{simple_path}',
+            '-m', args.model,
+            '-n', str(args.n_predict),
+            '-ngl', '0',
+            args.prompt,
+        ]
+        run_command(command)
 
 def signal_handler(sig, frame):
     print("Ctrl+C pressed, exiting...")

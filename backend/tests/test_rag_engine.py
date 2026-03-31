@@ -27,7 +27,7 @@ def rag_engine():
 
 
 def test_retrieve_context(rag_engine):
-    """Test context retrieval."""
+    """Test context retrieval through answer_question."""
     # Add test documents to embedding service
     chunks = [
         "Python is a programming language.",
@@ -36,10 +36,15 @@ def test_retrieve_context(rag_engine):
     ]
     rag_engine.embedding_service.add_document("test.txt", "/path/test.txt", chunks)
 
-    context = rag_engine._retrieve_context("What is Python?", top_k=2)
+    # Test through the public API
+    with patch.object(rag_engine.bitnet_interface, 'generate_answer') as mock_gen:
+        mock_gen.return_value = "Python is a programming language."
 
-    assert len(context) > 0
-    assert "Python" in context
+        response = rag_engine.answer_question("What is Python?")
+
+        # Verify sources were retrieved
+        assert len(response['sources']) > 0
+        assert any("Python" in s['content'] for s in response['sources'])
 
 
 def test_answer_question(rag_engine):

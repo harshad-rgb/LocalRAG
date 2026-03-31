@@ -2,6 +2,12 @@ import subprocess
 import sys
 import os
 import platform
+import re
+
+# Fix Windows console encoding — must be done before any print()
+if platform.system() == "Windows":
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+    sys.stderr.reconfigure(encoding='utf-8', errors='replace')
 
 # Use absolute paths so the script works from any working directory
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -12,60 +18,81 @@ if platform.system() == "Windows":
 else:
     BINARY = os.path.join(SCRIPT_DIR, "build", "bin", "llama-simple")
 
-def read_user_line(prompt: str) -> str:
-    """
-    Read a single line from the terminal.
+# Max characters to store per assistant response in history
+# Prevents bloated prompts that cause "(no response)" on follow-ups
+MAX_HISTORY_CHARS = 150
 
-    On Windows, using built-in `input()` under PowerShell can trigger PSReadLine
-    cursor/buffer rendering crashes when the user edits the line (e.g. backspace).
-    Using `msvcrt` reads console input directly and avoids that issue.
-    """
-    if platform.system() != "Windows":
-        return input(prompt)
 
-    try:
-        import msvcrt
-    except ImportError:
-        return input(prompt)
+def cut_repetition(text: str) -> str:
+    """Detect and cut off repetitive patterns in model output."""
+    match = re.search(r'(.{3,40}?)\s*(\1\s*){2,}', text)
+    if match:
+        text = text[:match.start()].strip()
+    return text
 
-    sys.stdout.write(prompt)
-    sys.stdout.flush()
 
-    buf = []
-    while True:
-        ch = msvcrt.getwch()
+def clean_response(raw: str) -> str:
+    """Extract only the clean assistant reply from llama-simple output."""
+    raw = raw.strip()
+    if raw.startswith('"') and raw.endswith('"'):
+        raw = raw[1:-1]
 
-        # Ctrl+C
-        if ch == "\x03":
-            raise KeyboardInterrupt
+    # Remove special tokens
+    raw = re.sub(r'<\|[^|]*\|>', '', raw)
 
-        # Arrow keys and other extended keys start with a null/e0 prefix.
-        if ch in ("\x00", "\xe0"):
-            _ = msvcrt.getwch()
+    # Find the last "Assistant:" — that's where the new reply starts
+    tag = "Assistant:"
+    idx = raw.rfind(tag)
+    if idx != -1:
+        response = raw[idx + len(tag):]
+    else:
+        response = raw
+
+    # Remove llama.cpp log lines
+    clean_lines = []
+    for line in response.split("\n"):
+        stripped = line.strip()
+        if not clean_lines and not stripped:
             continue
-
-        # Enter
-        if ch in ("\r", "\n"):
-            sys.stdout.write("\n")
-            sys.stdout.flush()
-            return "".join(buf).strip()
-
-        # Backspace
-        if ch in ("\x08", "\x7f"):
-            if buf:
-                buf.pop()
-                # Back up, erase, and re-position cursor.
-                sys.stdout.write("\b \b")
-                sys.stdout.flush()
+        if any(stripped.startswith(p) for p in (
+            "llama_", "llm_load", "main:", "ggml_",
+            "llama_model", "llama_new", "llama_kv",
+            "warning:", "llama_perf", "sampling",
+            "generate:", "build:", "system_info:",
+        )):
             continue
+        clean_lines.append(line)
 
-        # Ignore non-printable characters
-        if not ch.isprintable():
-            continue
+    response = "\n".join(clean_lines).strip()
 
-        buf.append(ch)
-        sys.stdout.write(ch)
-        sys.stdout.flush()
+    # Cut off hallucinated next turns
+    for stop in ["\nUser:", "\nAssistant:"]:
+        idx = response.find(stop)
+        if idx != -1:
+            response = response[:idx].strip()
+
+    # Cut off repetition loops
+    response = cut_repetition(response)
+
+    # Remove trailing code fence artifacts
+    response = re.sub(r'```\w*```\s*$', '', response).strip()
+    response = re.sub(r'```\s*$', '', response).strip()
+
+    return response
+
+
+def truncate_for_history(text: str, max_chars: int = MAX_HISTORY_CHARS) -> str:
+    """Truncate response for history to keep prompts short."""
+    if len(text) <= max_chars:
+        return text
+    # Cut at last sentence boundary within limit
+    truncated = text[:max_chars]
+    for end in ['. ', '! ', '? ', '.\n']:
+        idx = truncated.rfind(end)
+        if idx > max_chars // 2:
+            return truncated[:idx + 1].strip()
+    return truncated.strip()
+
 
 def chat():
     if not os.path.exists(BINARY):
@@ -75,13 +102,13 @@ def chat():
         print(f"Error: Model not found at {MODEL}")
         sys.exit(1)
 
-    print("BitNet Chat (type 'quit' to exit)")
+    print("BitNet Chat  (type 'quit' to exit)")
     print("-" * 40)
     history = []
 
     while True:
         try:
-            user_input = read_user_line("\nYou: ")
+            user_input = input("\nYou: ").strip()
         except (EOFError, KeyboardInterrupt):
             print("\nBye!")
             break
@@ -94,55 +121,44 @@ def chat():
 
         history.append({"role": "user", "content": user_input})
 
-        # Build a prompt with chat history
-        prompt = ""
-        for msg in history:
+        # Keep only the last 2 exchanges (4 messages) to stay within context
+        recent = history[-4:]
+
+        # Build prompt — keep it compact
+        prompt = "You are a helpful assistant.\n\n"
+        for msg in recent:
             if msg["role"] == "user":
                 prompt += f"User: {msg['content']}\n"
             else:
                 prompt += f"Assistant: {msg['content']}\n"
         prompt += "Assistant:"
 
-        cmd = [BINARY, "-m", MODEL, "-n", "256", "-ngl", "0", prompt]
+        # -c 2048 = context window size, -n 256 = max tokens to generate
+        cmd = [BINARY, "-m", MODEL, "-c", "2048", "-n", "256", "-ngl", "0", prompt]
 
         print("\nBitNet: ", end="", flush=True)
         try:
-            result = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
-            # All model loading logs go to stderr, actual generation goes to stdout
-            output = result.stdout if result.stdout else result.stderr
+            result = subprocess.run(
+                cmd, capture_output=True, timeout=180,
+                encoding='utf-8', errors='replace'
+            )
 
-            # Extract the generated text after the prompt
-            if "Assistant:" in output:
-                parts = output.rsplit("Assistant:", 1)
-                response = parts[-1].strip()
-            else:
-                response = output.strip()
-
-            # Clean up: remove llama perf stats and loading logs
-            clean_lines = []
-            for line in response.split("\n"):
-                if line.startswith(("llama_", "llm_load", "main:", "ggml_", "<|",
-                                    "llama_model", "llama_new", "llama_kv",
-                                    "warning:", "llama_perf", "sampling")):
-                    continue
-                clean_lines.append(line)
-            response = "\n".join(clean_lines).strip()
-
-            # Remove trailing "main: decoded..." line if present
-            for suffix in ["main: decoded", "llama_perf"]:
-                idx = response.find(suffix)
-                if idx != -1:
-                    response = response[:idx].strip()
+            response = clean_response(result.stdout or "")
 
             if response:
                 print(response)
-                history.append({"role": "assistant", "content": response})
+                # Store truncated version in history to keep prompts short
+                history.append({
+                    "role": "assistant",
+                    "content": truncate_for_history(response)
+                })
             else:
                 print("(no response)")
         except subprocess.TimeoutExpired:
             print("(timed out)")
         except Exception as e:
             print(f"(error: {e})")
+
 
 if __name__ == "__main__":
     chat()

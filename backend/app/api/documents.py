@@ -2,7 +2,7 @@ from fastapi import APIRouter, UploadFile, File, HTTPException
 from fastapi.responses import JSONResponse
 import os
 from pathlib import Path
-from app.config import DOCUMENTS_DIR, TOP_K_RESULTS, MAX_CHUNK_SIZE, CHUNK_OVERLAP
+from app.config import DOCUMENTS_DIR, VECTOR_DB_DIR, TOP_K_RESULTS, MAX_CHUNK_SIZE, CHUNK_OVERLAP, EMBEDDING_MODEL
 from app.models.schemas import DocumentUploadResponse, DocumentListResponse, DocumentMetadata
 from app.services.document_processor import DocumentProcessor
 from app.services.embedding_service import EmbeddingService
@@ -10,9 +10,9 @@ from datetime import datetime
 
 router = APIRouter(prefix="/api/documents", tags=["documents"])
 
-# Initialize services (in production, use dependency injection or global state)
+# Initialize services
 document_processor = DocumentProcessor()
-embedding_service = EmbeddingService(db_path=str(DOCUMENTS_DIR.parent / "vector_db"))
+embedding_service = EmbeddingService(db_path=str(VECTOR_DB_DIR), model_name=EMBEDDING_MODEL)
 
 @router.post("/upload", response_model=DocumentUploadResponse)
 async def upload_document(file: UploadFile = File(...)):
@@ -75,9 +75,10 @@ async def list_documents():
         metadata_list = []
         for doc in docs:
             metadata_list.append(DocumentMetadata(
+                doc_id=doc['doc_id'],
                 filename=doc['filename'],
                 file_path=doc['file_path'],
-                upload_date=datetime.now().isoformat(),  # In production, store actual upload date
+                upload_date=datetime.now().isoformat(),
                 chunk_count=doc['chunk_count']
             ))
 

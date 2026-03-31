@@ -2,6 +2,7 @@ from pydantic import BaseModel
 from typing import List, Optional
 
 class DocumentMetadata(BaseModel):
+    doc_id: str
     filename: str
     file_path: str
     upload_date: str
@@ -18,6 +19,7 @@ class SearchResult(BaseModel):
     content: str
     filename: str
     file_path: str
+    chunk_index: Optional[int] = None
 
 class QueryRequest(BaseModel):
     question: str

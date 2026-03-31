@@ -3,14 +3,14 @@ from app.models.schemas import QueryRequest, QueryResponse
 from app.services.embedding_service import EmbeddingService
 from app.services.bitnet_interface import BitNetInterface
 from app.services.rag_engine import RAGEngine
-from app.config import VECTOR_DB_DIR, MODEL_PATH, BINARY_PATH
+from app.config import VECTOR_DB_DIR, MODEL_PATH, BINARY_PATH, EMBEDDING_MODEL, TOP_K_RESULTS
 
 router = APIRouter(prefix="/api/query", tags=["query"])
 
 # Initialize services
-embedding_service = EmbeddingService(db_path=str(VECTOR_DB_DIR))
+embedding_service = EmbeddingService(db_path=str(VECTOR_DB_DIR), model_name=EMBEDDING_MODEL)
 bitnet_interface = BitNetInterface(model_path=MODEL_PATH, binary_path=BINARY_PATH)
-rag_engine = RAGEngine(embedding_service, bitnet_interface)
+rag_engine = RAGEngine(embedding_service, bitnet_interface, top_k=TOP_K_RESULTS)
 
 @router.post("/ask", response_model=QueryResponse)
 async def ask_question(request: QueryRequest):

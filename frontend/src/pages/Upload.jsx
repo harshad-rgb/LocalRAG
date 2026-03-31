@@ -132,14 +132,14 @@ function Upload({ onDocumentsUpdate }) {
         ) : (
           <div className="documents-list">
             {documents.map((doc) => (
-              <div key={doc.filename} className="document-item">
+              <div key={doc.doc_id} className="document-item">
                 <div className="doc-info">
                   <div className="doc-name">📘 {doc.filename}</div>
                   <div className="doc-meta">{doc.chunk_count} chunks</div>
                 </div>
                 <button
                   className="btn btn-secondary"
-                  onClick={() => handleDelete(doc.filename)}
+                  onClick={() => handleDelete(doc.doc_id)}
                   disabled={loading}
                 >
                   Delete
