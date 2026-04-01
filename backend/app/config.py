@@ -23,11 +23,12 @@ API_PORT = int(os.getenv("API_PORT", 8000))
 EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "all-roberta-large-v1")
 
 # Document Processing
-MAX_CHUNK_SIZE = 500  # tokens
-CHUNK_OVERLAP = 50    # tokens
+# Reduced for faster processing on offline systems
+MAX_CHUNK_SIZE = 300  # tokens (reduced from 500 for faster embedding)
+CHUNK_OVERLAP = 30    # tokens (reduced for faster processing)
 
 # RAG
-TOP_K_RESULTS = 3
+TOP_K_RESULTS = 2  # Reduced from 3 for faster search
 
 # Ensure directories exist
 DOCUMENTS_DIR.mkdir(parents=True, exist_ok=True)
