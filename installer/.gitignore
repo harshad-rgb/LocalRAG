@@ -1,0 +1,13 @@
+# Downloaded / generated during build — do not commit
+python/
+models_cache/
+payload/
+output/
+launcher/dist/
+launcher/build/
+launcher/__pycache__/
+assets/icon.ico
+assets/banner.bmp
+*.spec
+get-pip.py
+python-3.11.9-embed-amd64.zip
