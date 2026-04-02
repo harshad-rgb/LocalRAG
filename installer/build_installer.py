@@ -42,7 +42,9 @@ BIN_DIR      = ROOT / "build" / "bin" / "Release"
 PYTHON_ZIP_URL   = "https://www.python.org/ftp/python/3.11.9/python-3.11.9-embed-amd64.zip"
 PYTHON_ZIP_LOCAL = INSTALLER / "python-3.11.9-embed-amd64.zip"
 
-EMBEDDING_MODEL = "sentence-transformers/all-roberta-large-v1"
+EMBEDDING_MODEL  = "sentence-transformers/all-roberta-large-v1"
+VCREDIST_URL     = "https://aka.ms/vs/17/release/vc_redist.x64.exe"
+VCREDIST_LOCAL   = INSTALLER / "vc_redist.x64.exe"
 
 
 # ── Helpers ────────────────────────────────────────────────────────────────────
@@ -50,7 +52,8 @@ EMBEDDING_MODEL = "sentence-transformers/all-roberta-large-v1"
 def run(cmd, cwd=None, env=None):
     """Run a shell command, stream output, raise on failure."""
     print(f"\n$ {' '.join(str(c) for c in cmd)}")
-    result = subprocess.run(cmd, cwd=cwd, env=env)
+    # On Windows, .cmd files (npm, pip) require shell=True to be found
+    result = subprocess.run(cmd, cwd=cwd, env=env, shell=(os.name == "nt"))
     if result.returncode != 0:
         print(f"\n[Error] Command failed with exit code {result.returncode}")
         sys.exit(result.returncode)
@@ -60,6 +63,18 @@ def header(msg):
     print(f"\n{'='*60}")
     print(f"  {msg}")
     print(f"{'='*60}")
+
+
+# ── Step 0: Download VC++ Redistributable ─────────────────────────────────────
+
+def step0_download_vcredist():
+    header("Step 0/7: Downloading Visual C++ Redistributable")
+    if VCREDIST_LOCAL.exists():
+        print(f"  vc_redist.x64.exe already downloaded — skipping.")
+        return
+    print(f"  Downloading from Microsoft (~25 MB)...")
+    urllib.request.urlretrieve(VCREDIST_URL, VCREDIST_LOCAL)
+    print(f"  Downloaded: {VCREDIST_LOCAL}")
 
 
 # ── Step 1: Build React frontend ───────────────────────────────────────────────
@@ -267,6 +282,7 @@ def main():
         print("\nAssets not found. Generating them first...")
         run([sys.executable, str(ASSETS_DIR / "generate_assets.py")])
 
+    step0_download_vcredist()
     step1_build_frontend()
     step2_download_embedding_model()
     step3_setup_embedded_python()

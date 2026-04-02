@@ -11,3 +11,4 @@ assets/banner.bmp
 *.spec
 get-pip.py
 python-3.11.9-embed-amd64.zip
+vc_redist.x64.exe
