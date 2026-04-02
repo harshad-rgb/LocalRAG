@@ -157,6 +157,9 @@ def start_backend():
     env["HF_HOME"] = MODELS_CACHE
     env["HF_HUB_OFFLINE"] = "1"
     env["SENTENCE_TRANSFORMERS_HOME"] = MODELS_CACHE
+    # Embedded Python doesn't auto-add the script directory to sys.path.
+    # PYTHONPATH tells it where to find the 'app' package.
+    env["PYTHONPATH"] = BACKEND_DIR
 
     try:
         proc = subprocess.Popen(
