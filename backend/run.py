@@ -2,7 +2,13 @@ import os
 import sys
 
 # Ensure working directory is backend/ so all imports resolve correctly
-os.chdir(os.path.dirname(os.path.abspath(__file__)))
+_here = os.path.dirname(os.path.abspath(__file__))
+os.chdir(_here)
+
+# Embedded Python ignores PYTHONPATH when a ._pth file is present.
+# Explicitly add the backend directory so the 'app' package is always found.
+if _here not in sys.path:
+    sys.path.insert(0, _here)
 
 import uvicorn
 from app.config import API_HOST, API_PORT
