@@ -28,7 +28,7 @@ MAX_CHUNK_SIZE = 300  # tokens (reduced from 500 for faster embedding)
 CHUNK_OVERLAP = 30    # tokens (reduced for faster processing)
 
 # RAG
-TOP_K_RESULTS = 2  # Reduced from 3 for faster search
+TOP_K_RESULTS = 1  # 1 chunk keeps context well within llama-server's token limit
 
 # Ensure directories exist
 DOCUMENTS_DIR.mkdir(parents=True, exist_ok=True)

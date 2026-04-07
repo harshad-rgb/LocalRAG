@@ -122,9 +122,10 @@ def start_llama_server():
         LLAMA_SERVER,
         "-m", MODEL_FILE,
         "--port", str(LLAMA_PORT),
-        "-c", "2048",
-        "-t", "4",
-        "-ngl", "0",
+        "-c", "1024",      # Smaller KV cache — fits prompts safely on 8 GB RAM
+        "-t", "2",         # Fewer threads reduces working-memory pressure
+        "-ngl", "0",       # CPU only
+        "--no-mmap",       # Avoid Windows memory-mapping issues with large model files
     ]
     try:
         proc = subprocess.Popen(
@@ -230,14 +231,23 @@ def main():
     log("  Close this window or press Ctrl+C to stop.")
     log("=" * 50 + "\n")
 
-    # Keep main thread alive (background thread streams logs)
+    # Keep main thread alive — watch both processes, auto-restart llama-server on crash
     try:
         while True:
-            # Check if backend process has died unexpectedly
-            if _processes and _processes[-1].poll() is not None:
+            time.sleep(5)
+
+            # Check if backend (FastAPI) has died — unrecoverable, shut down
+            if len(_processes) >= 2 and _processes[1].poll() is not None:
                 log("[Error] API server has stopped unexpectedly.")
                 shutdown()
-            time.sleep(5)
+
+            # Check if llama-server has crashed — restart it automatically
+            if len(_processes) >= 1 and _processes[0].poll() is not None:
+                log("\n[Warning] Inference engine crashed. Restarting it...")
+                _processes.pop(0)
+                start_llama_server()
+                log("[Recovery] Inference engine restarted. You can continue using the app.\n")
+
     except KeyboardInterrupt:
         shutdown()
 
