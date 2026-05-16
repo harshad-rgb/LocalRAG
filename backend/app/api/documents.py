@@ -7,6 +7,9 @@ from app.models.schemas import DocumentUploadResponse, DocumentListResponse, Doc
 from app.services.document_processor import DocumentProcessor
 from app.services.embedding_service import EmbeddingService
 from datetime import datetime
+import logging
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/documents", tags=["documents"])
 
@@ -30,28 +33,36 @@ async def upload_document(file: UploadFile = File(...)):
         )
 
     try:
+        logger.info(f"Uploading file: {file.filename}")
         # Save uploaded file
         file_path = DOCUMENTS_DIR / file.filename
         with open(file_path, 'wb') as f:
             contents = await file.read()
             f.write(contents)
+        logger.info(f"File saved to {file_path}")
 
         # Extract text
+        logger.info(f"Extracting text from {file.filename}")
         text = document_processor.extract_text(str(file_path))
+        logger.info(f"Extracted {len(text)} characters")
 
         # Chunk text
+        logger.info(f"Chunking text with size={MAX_CHUNK_SIZE}, overlap={CHUNK_OVERLAP}")
         chunks = document_processor.chunk_text(
             text,
             chunk_size=MAX_CHUNK_SIZE,
             overlap=CHUNK_OVERLAP
         )
+        logger.info(f"Created {len(chunks)} chunks")
 
         # Add to vector DB
+        logger.info(f"Adding document to vector DB...")
         doc_id = embedding_service.add_document(
             filename=file.filename,
             file_path=str(file_path),
             chunks=chunks
         )
+        logger.info(f"Document added successfully with ID: {doc_id}")
 
         return DocumentUploadResponse(
             success=True,
@@ -61,6 +72,7 @@ async def upload_document(file: UploadFile = File(...)):
         )
 
     except Exception as e:
+        logger.error(f"Error processing document {file.filename}: {str(e)}", exc_info=True)
         raise HTTPException(status_code=500, detail=f"Error processing document: {str(e)}")
 
 @router.get("/list", response_model=DocumentListResponse)

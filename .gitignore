@@ -1,3 +1,26 @@
+# Sensitive / environment config
+.env
+.env.local
+.env.*.local
+
+# Node.js
+frontend/node_modules/
+frontend/dist/
+frontend/package-lock.json
+
+# Vector DB data
+vector_db/*.sqlite3
+vector_db/chroma.sqlite3
+
+# Uploaded user documents
+documents/
+documents_to_upload/
+
+# Python virtualenv
+backend/venv/
+venv/
+.venv/
+
 # Extensions
 
 *.a

@@ -3,6 +3,9 @@ from typing import List, Dict, Optional
 import chromadb
 from sentence_transformers import SentenceTransformer
 from uuid import uuid4
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 class EmbeddingService:
@@ -29,7 +32,9 @@ class EmbeddingService:
         )
 
         # Load embedding model
+        logger.info(f"Loading embedding model: {model_name}")
         self.model = SentenceTransformer(model_name)
+        logger.info(f"Embedding model loaded successfully")
 
     def add_document(
         self,
@@ -51,7 +56,9 @@ class EmbeddingService:
         doc_id = str(uuid4())
 
         # Generate embeddings for all chunks
+        logger.info(f"Generating embeddings for {len(chunks)} chunks from {filename}")
         embeddings = self.model.encode(chunks).tolist()
+        logger.info(f"Embeddings generated successfully")
 
         # Prepare metadata for each chunk
         metadatas = [

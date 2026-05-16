@@ -27,28 +27,29 @@ class RAGEngine:
 
     def answer_question(self, question: str) -> Dict:
         """
-        Answer a question using RAG.
+        Answer a question using RAG with general fallback.
 
-        Args:
-            question: User's question
-
-        Returns:
-            Dict with 'answer', 'sources', 'question', 'processing_time_seconds'
+        If relevant documents are found, uses RAG (answer from documents).
+        If no relevant documents found, falls back to BitNet's general knowledge.
         """
         start_time = time.time()
 
-        # Retrieve relevant context (single query, reused for both context and sources)
+        # Try to find relevant context from uploaded documents
         sources = self.embedding_service.query(question, top_k=self.top_k)
         context = self._format_context(sources)
 
-        # Generate answer
         if context.strip():
+            # RAG mode — answer from documents
             answer = self.bitnet_interface.generate_answer(
                 question=question,
                 context=context
             )
+            mode = "document"
         else:
-            answer = "No relevant documents found. Please upload relevant materials first."
+            # General mode — answer from model's own knowledge
+            answer = self.bitnet_interface.generate_general(question=question)
+            sources = []
+            mode = "general"
 
         processing_time = time.time() - start_time
 
@@ -56,6 +57,7 @@ class RAGEngine:
             'question': question,
             'answer': answer,
             'sources': sources,
+            'mode': mode,
             'processing_time_seconds': round(processing_time, 2)
         }
 

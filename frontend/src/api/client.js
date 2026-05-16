@@ -1,4 +1,4 @@
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000'
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8001'
 
 export const apiClient = {
   // Document endpoints
@@ -6,65 +6,109 @@ export const apiClient = {
     const formData = new FormData()
     formData.append('file', file)
 
-    const response = await fetch(`${API_URL}/api/documents/upload`, {
-      method: 'POST',
-      body: formData,
-    })
+    const controller = new AbortController()
+    const timeout = setTimeout(() => controller.abort(), 120000) // 2 minute timeout
 
-    if (!response.ok) {
-      throw new Error('Failed to upload document')
+    try {
+      const response = await fetch(`${API_URL}/api/documents/upload`, {
+        method: 'POST',
+        body: formData,
+        signal: controller.signal,
+      })
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}))
+        throw new Error(errorData.detail || 'Failed to upload document')
+      }
+
+      return response.json()
+    } finally {
+      clearTimeout(timeout)
     }
-
-    return response.json()
   },
 
   listDocuments: async () => {
-    const response = await fetch(`${API_URL}/api/documents/list`)
+    const controller = new AbortController()
+    const timeout = setTimeout(() => controller.abort(), 30000) // 30 second timeout
 
-    if (!response.ok) {
-      throw new Error('Failed to list documents')
+    try {
+      const response = await fetch(`${API_URL}/api/documents/list`, {
+        signal: controller.signal,
+      })
+
+      if (!response.ok) {
+        throw new Error('Failed to list documents')
+      }
+
+      return response.json()
+    } finally {
+      clearTimeout(timeout)
     }
-
-    return response.json()
   },
 
   deleteDocument: async (docId) => {
-    const response = await fetch(`${API_URL}/api/documents/delete/${docId}`, {
-      method: 'DELETE',
-    })
+    const controller = new AbortController()
+    const timeout = setTimeout(() => controller.abort(), 30000) // 30 second timeout
 
-    if (!response.ok) {
-      throw new Error('Failed to delete document')
+    try {
+      const response = await fetch(`${API_URL}/api/documents/delete/${docId}`, {
+        method: 'DELETE',
+        signal: controller.signal,
+      })
+
+      if (!response.ok) {
+        throw new Error('Failed to delete document')
+      }
+
+      return response.json()
+    } finally {
+      clearTimeout(timeout)
     }
-
-    return response.json()
   },
 
   // Query endpoints
   askQuestion: async (question) => {
-    const response = await fetch(`${API_URL}/api/query/ask`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ question }),
-    })
+    const controller = new AbortController()
+    const timeout = setTimeout(() => controller.abort(), 180000) // 3 minute timeout (BitNet inference can be slow)
 
-    if (!response.ok) {
-      throw new Error('Failed to process query')
+    try {
+      const response = await fetch(`${API_URL}/api/query/ask`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ question }),
+        signal: controller.signal,
+      })
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}))
+        throw new Error(errorData.detail || 'Failed to process query')
+      }
+
+      return response.json()
+    } finally {
+      clearTimeout(timeout)
     }
-
-    return response.json()
   },
 
   // Health check
   healthCheck: async () => {
-    const response = await fetch(`${API_URL}/api/health`)
+    const controller = new AbortController()
+    const timeout = setTimeout(() => controller.abort(), 10000) // 10 second timeout
 
-    if (!response.ok) {
-      throw new Error('API is not available')
+    try {
+      const response = await fetch(`${API_URL}/api/health`, {
+        signal: controller.signal,
+      })
+
+      if (!response.ok) {
+        throw new Error('API is not available')
+      }
+
+      return response.json()
+    } finally {
+      clearTimeout(timeout)
     }
-
-    return response.json()
   },
 }

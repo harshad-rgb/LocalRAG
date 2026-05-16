@@ -1,9 +1,11 @@
 import os
 from pathlib import Path
+from dotenv import load_dotenv
 
 # Paths
 BASE_DIR = Path(__file__).parent.parent.parent
 BITNET_DIR = BASE_DIR  # Assuming backend is in BitNet folder
+load_dotenv(BASE_DIR / "backend" / ".env")
 MODEL_PATH = os.getenv(
     "BITNET_MODEL_PATH",
     str(BITNET_DIR / "models" / "BitNet-b1.58-2B-4T" / "ggml-model-i2_s.gguf")
@@ -17,7 +19,7 @@ VECTOR_DB_DIR = BASE_DIR / "vector_db"
 
 # API
 API_HOST = os.getenv("API_HOST", "127.0.0.1")
-API_PORT = int(os.getenv("API_PORT", 8000))
+API_PORT = int(os.getenv("API_PORT", 8001))
 
 # Embedding Model
 EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "all-roberta-large-v1")

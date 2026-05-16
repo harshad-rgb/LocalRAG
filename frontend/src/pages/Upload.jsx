@@ -123,6 +123,15 @@ function Upload({ onDocumentsUpdate }) {
             {message}
           </div>
         )}
+
+        {loading && (
+          <div className="loading-info">
+            <p>⏳ Processing document...</p>
+            <p style={{ fontSize: '0.9em', color: '#666' }}>
+              This may take 1-2 minutes on first upload while downloading the embedding model.
+            </p>
+          </div>
+        )}
       </div>
 
       <div className="card">

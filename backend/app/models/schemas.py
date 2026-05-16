@@ -28,6 +28,7 @@ class QueryResponse(BaseModel):
     question: str
     answer: str
     sources: List[SearchResult]
+    mode: Optional[str] = "document"  # "document" = RAG, "general" = model knowledge
     processing_time_seconds: float
 
 class DocumentListResponse(BaseModel):

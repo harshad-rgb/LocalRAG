@@ -32,7 +32,14 @@ function Query() {
         <QueryForm onSubmit={handleQuery} loading={loading} />
 
         {error && <div className="error">{error}</div>}
-        {loading && <div className="loading">🔍 Searching documents and generating answer...</div>}
+        {loading && (
+          <div className="loading">
+            <p>🔍 Searching documents and generating answer...</p>
+            <p style={{ fontSize: '0.9em', color: '#666', marginTop: '0.5em' }}>
+              This may take 1-2 minutes on first query while downloading the embedding model.
+            </p>
+          </div>
+        )}
       </div>
 
       {result && <div className="card"><ResultDisplay result={result} /></div>}

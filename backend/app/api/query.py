@@ -4,6 +4,9 @@ from app.services.embedding_service import EmbeddingService
 from app.services.bitnet_interface import BitNetInterface
 from app.services.rag_engine import RAGEngine
 from app.config import VECTOR_DB_DIR, MODEL_PATH, BINARY_PATH, EMBEDDING_MODEL, TOP_K_RESULTS
+import logging
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/query", tags=["query"])
 
@@ -23,15 +26,19 @@ async def ask_question(request: QueryRequest):
         raise HTTPException(status_code=400, detail="Question cannot be empty")
 
     try:
+        logger.info(f"Processing question: {request.question[:100]}")
         # Get answer from RAG engine
         result = rag_engine.answer_question(request.question)
+        logger.info(f"Question processed successfully in {result['processing_time_seconds']}s")
 
         return QueryResponse(
             question=result['question'],
             answer=result['answer'],
             sources=result['sources'],
+            mode=result.get('mode', 'document'),
             processing_time_seconds=result['processing_time_seconds']
         )
 
     except Exception as e:
+        logger.error(f"Error processing query: {str(e)}", exc_info=True)
         raise HTTPException(status_code=500, detail=f"Error processing query: {str(e)}")
